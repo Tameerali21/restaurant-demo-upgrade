@@ -162,6 +162,7 @@
     brunchquiz: {},
     dessertquiz: {},
     lunchquiz: {},
+    happyhourquiz: {},
     lastTopic: null
   };
 
@@ -358,7 +359,8 @@
       { label: '&#129361; 60-sec takeout quiz', value: 'takeout quiz' },
       { label: '&#129367; 60-sec brunch quiz', value: 'brunch quiz' },
       { label: '&#127856; 60-sec dessert quiz', value: 'dessert quiz' },
-      { label: '&#129386; 60-sec lunch quiz', value: 'lunch quiz' }
+      { label: '&#129386; 60-sec lunch quiz', value: 'lunch quiz' },
+      { label: '&#127865; 60-sec happy-hour quiz', value: 'happy hour quiz' }
     ];
   }
 
@@ -949,6 +951,91 @@
     ]);
   }
 
+  /* ---------- 60-sec happy-hour quiz (fleet eighth-quiz port, 2026-12-04, hotel pet-friendly /
+     real-estate foreclosure pattern) ----------
+     The dinner finder covers a table tonight, the event quiz covers group
+     celebrations, the prep quiz covers the visit itself, the takeout quiz covers
+     takeout and delivery, the brunch quiz covers Sunday brunch, the dessert quiz
+     covers the sweet ending, the lunch quiz covers the midday meal; this covers
+     the other half of the niche — happy hour, the after-work unwind every
+     regular plans around.
+     HONESTY (hard rule): Maya NEVER invents prices, drink names, discounts, or
+     promises about availability or slots held — the quiz promises a personalized
+     happy-hour plan built around the visitor's vibe and timing, and the team confirms
+     the details on the call.
+     ROUTER AUDIT 2026-12-04: the chip value 'happy hour quiz' contains 'quiz', so
+     the dinner-finder trigger's word-start 'quiz' match would hijack it (real-estate
+     'buy'/'buyer' bug class, 2026-10-20) — hence the happy-hour trigger sits FIRST,
+     before the lunch-quiz trigger. 'happy' matches no earlier router branch;
+     'hour' appears only in the later hours-info branch, so bare 'happy hour' reaches
+     the hours answer, not the quiz. Bare 'happy hour' alone must NOT start it — it
+     falls through to the hours answer. Bare 'quiz' still starts the dinner finder. */
+  var HAPPYHOUR_VIBES = ['Craft cocktails', 'Wine & cheese', 'Small plates & snacks', 'Just the deals'];
+  var HAPPYHOUR_WHENS = ['Weekday after work', 'Friday evening', 'Weekend afternoon', 'Just exploring'];
+
+  function startHappyHourQuiz() {
+    S.mode = 'happyhourquiz'; S.step = 0; S.happyhourquiz = {};
+    return say('<b>&#127865; The 60-second happy-hour quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>happy-hour profile</b> &mdash; then we&rsquo;ll put together a <b>personalized happy-hour plan</b> built around your vibe and timing, and the team confirms the details on the call. No spam, no guesswork.<br><br>' +
+      '<b>First: what kind of happy hour</b> are you after?',
+      HAPPYHOUR_VIBES.map(function (c) { return { label: c }; }));
+  }
+
+  function happyHourQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.happyhourquiz.vibe = canonChoice(t, HAPPYHOUR_VIBES); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.happyhourquiz.vibe) + '</b>. &#127865;<br><br><b>When&rsquo;s happy hour for?</b>',
+        HAPPYHOUR_WHENS.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.happyhourquiz.when = canonChoice(t, HAPPYHOUR_WHENS); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.happyhourquiz.when) + '</b> it is. &#127865;<br><br><b>What&rsquo;s your name</b> for the happy-hour profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the happy-hour profile?');
+      }
+      S.happyhourquiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> for the team to confirm your happy-hour plan?');
+    }
+    if (S.step === 3) {
+      var digits = digitsOf(t);
+      if (digits.length < 7) {
+        return say('Hmm, that doesn&rsquo;t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.happyhourquiz.phone = t;
+      return finishHappyHourQuiz();
+    }
+  }
+
+  function finishHappyHourQuiz() {
+    var q = S.happyhourquiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Happy-hour quiz — qualified lead',
+      details: 'Vibe ' + q.vibe + ' · When ' + q.when,
+      source: 'happy hour quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.happyhourquiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#127865;<br><br>Here&rsquo;s your happy-hour profile:' },
+      {
+        dash: [
+          ['Vibe', q.vibe],
+          ['When', q.when]
+        ]
+      },
+      {
+        html: 'We&rsquo;ll put together your <b>personalized happy-hour plan</b> built around your vibe and timing and send it to your number &mdash; and the team confirms the details on the call, so your happy hour is all set from the first hello. ' +
+          'No invented promises here &mdash; your plan is built around your answers, and the team confirms the details with you. ' +
+          'That&rsquo;s the whole point &mdash; <b>every happy hour becomes a booked table</b>, not a missed customer. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- 60-sec takeout quiz (fleet fourth-quiz port, 2026-11-06, hotel spa /
      real-estate relocation pattern) ----------
      The dinner finder covers a table tonight, the event quiz covers group
@@ -1125,11 +1212,19 @@
     if (S.mode === 'brunchquiz') return brunchQuizStep(text);
     if (S.mode === 'dessertquiz') return dessertQuizStep(text);
     if (S.mode === 'lunchquiz') return lunchQuizStep(text);
+    if (S.mode === 'happyhourquiz') return happyHourQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'reserv', 'table for', 'seat')) return startBooking();
     if (has(t, 'after hour', 'after-hour', 'closed', 'late night', 'midnight', '11:42')) return startAfterHours();
     if (has(t, 'review', 'rate', 'stars', 'feedback')) return startReview();
+    /* 60-sec happy-hour quiz FIRST, before the lunch trigger: 'happy hour quiz' contains
+       'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
+       'buy' bug class). 'happy' matches no earlier router branch; 'hour' appears only
+       in the later hours-info branch, so bare 'happy hour' reaches the hours answer,
+       not the quiz. Bare 'happy hour' alone must NOT start it — it falls through
+       to the hours answer below. */
+    if (has(t, 'happy hour quiz', 'happy-hour quiz')) return startHappyHourQuiz();
     /* 60-sec lunch quiz FIRST, before the dessert trigger: 'lunch quiz' contains
        'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
        'buy' bug class). 'lunch' appears nowhere as a router keyword, so no earlier
