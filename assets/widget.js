@@ -164,6 +164,7 @@
     lunchquiz: {},
     happyhourquiz: {},
     kidsquiz: {},
+    cateringquiz: {},
     lastTopic: null
   };
 
@@ -362,7 +363,8 @@
       { label: '&#127856; 60-sec dessert quiz', value: 'dessert quiz' },
       { label: '&#129386; 60-sec lunch quiz', value: 'lunch quiz' },
       { label: '&#127865; 60-sec happy-hour quiz', value: 'happy hour quiz' },
-      { label: '&#129490; 60-sec kids quiz', value: 'kids quiz' }
+      { label: '&#129490; 60-sec kids quiz', value: 'kids quiz' },
+      { label: '&#129368; 60-sec catering quiz', value: 'catering quiz' }
     ];
   }
 
@@ -1038,6 +1040,107 @@
     ]);
   }
 
+
+  /* ---------- 60-sec catering quiz (fleet tenth-quiz port, 2026-12-14) ----------
+     The dinner finder covers a table tonight, the event quiz covers in-house
+     group celebrations, the prep quiz covers the visit itself, the takeout quiz
+     covers takeout and delivery, the brunch quiz covers Sunday brunch, the
+     dessert quiz covers the sweet ending, the lunch quiz covers the midday meal,
+     the happy-hour quiz covers the after-work unwind, the kids quiz covers family
+     dining; this covers the other half of the niche — feeding a crowd beyond our
+     four walls, the catering order planners arrange ahead.
+     HONESTY (hard rule): Maya NEVER invents prices, dish or drink names, discounts,
+     minimums, delivery promises, or promises about availability or slots held —
+     the quiz promises a personalized catering plan built around the gathering and
+     headcount, and the team confirms the details on the call.
+     ROUTER AUDIT 2026-12-14: candidates were 'catering quiz', 'patio quiz',
+     'gift-card quiz', 'anniversary quiz', 'date-night quiz', 'wedding quiz',
+     'rooftop quiz', 'corporate quiz', 'holiday quiz' — 'catering quiz' is cleanest:
+     'catering'/'cater' appear NOWHERE in widget.js/index.html (grep-verified, zero
+     hits); no earlier router branch matches it (booking/after-hours/review share
+     nothing with it — 'rate' needs a word-start, and 'catering' has none); it is
+     not a Q1 chip of any existing quiz and not a booking reason; highest lead
+     intent of the set (a crowd order, distinct from the in-house event quiz).
+     'patio quiz' is router-clean ('patio' only in the index.html "Patio seating"
+     line) but lower intent — a seating preference overlaps the booking flow.
+     'gift-card quiz' is grep-clean but implies a gift-card product and invites
+     invented denominations/prices. 'anniversary quiz' IS the event Q1 chip
+     'Anniversary'; 'date-night quiz' IS the dinner-finder Q1 chip 'Date night'
+     (already rejected 2026-12-09); 'wedding quiz'/'holiday quiz' blur into the
+     private-dining event quiz; 'corporate quiz' blurs into the 'Business dinner'/
+     'Business meal' chips; 'rooftop quiz' invents a feature the page never claims
+     (the page claims patio seating, not a rooftop). The chip value
+     'catering quiz' contains 'quiz', so the dinner-finder trigger's word-start
+     'quiz' match would hijack it (real-estate 'buy'/'buyer' bug class,
+     2026-10-20) — hence the catering trigger sits FIRST, before the kids trigger.
+     Bare 'catering' alone must NOT start it — it falls through to the graceful
+     fallback. */
+  var CATERING_GATHERINGS = ['Office gathering', 'Family gathering', 'Party at home', 'Community event'];
+  var CATERING_HEADCOUNTS = ['Under 20 people', '20–50 people', '50–100 people', '100+ people'];
+
+  function startCateringQuiz() {
+    S.mode = 'cateringquiz'; S.step = 0; S.cateringquiz = {};
+    return say('<b>&#129368; The 60-second catering quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>catering profile</b> &mdash; then we&rsquo;ll put together a <b>personalized catering plan</b> built around your gathering and headcount, and the team confirms the details on the call. No spam, no guesswork.<br><br>' +
+      '<b>First: what kind of gathering is it?</b>',
+      CATERING_GATHERINGS.map(function (c) { return { label: c }; }));
+  }
+
+  function cateringQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.cateringquiz.gathering = canonChoice(t, CATERING_GATHERINGS); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.cateringquiz.gathering) + '</b>. &#129368;<br><br><b>How many people are you feeding?</b>',
+        CATERING_HEADCOUNTS.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.cateringquiz.headcount = canonChoice(t, CATERING_HEADCOUNTS); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.cateringquiz.headcount) + '</b> it is. &#129368;<br><br><b>What&rsquo;s your name</b> for the catering profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the catering profile?');
+      }
+      S.cateringquiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> for the team to confirm your catering plan?');
+    }
+    if (S.step === 3) {
+      var digits = digitsOf(t);
+      if (digits.length < 7) {
+        return say('Hmm, that doesn&rsquo;t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.cateringquiz.phone = t;
+      return finishCateringQuiz();
+    }
+  }
+
+  function finishCateringQuiz() {
+    var q = S.cateringquiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Catering quiz — qualified lead',
+      details: 'Gathering ' + q.gathering + ' · Headcount ' + q.headcount,
+      source: 'catering quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.cateringquiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#129368;<br><br>Here&rsquo;s your catering profile:' },
+      {
+        dash: [
+          ['Gathering', q.gathering],
+          ['Headcount', q.headcount]
+        ]
+      },
+      {
+        html: 'We&rsquo;ll put together your <b>personalized catering plan</b> built around your gathering and headcount and send it to your number &mdash; and the team confirms the details on the call, so your crowd is all set from the first hello. ' +
+          'No invented promises here &mdash; your plan is built around your answers, and the team confirms the details with you. ' +
+          'That&rsquo;s the whole point &mdash; <b>every gathering becomes a booked catering order</b>, not a missed customer. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- 60-sec kids quiz (fleet ninth-quiz port, 2026-12-09, hotel honeymoon /
      real-estate commercial pattern) ----------
      The dinner finder covers a table tonight, the event quiz covers group
@@ -1310,11 +1413,19 @@
     if (S.mode === 'lunchquiz') return lunchQuizStep(text);
     if (S.mode === 'happyhourquiz') return happyHourQuizStep(text);
     if (S.mode === 'kidsquiz') return kidsQuizStep(text);
+    if (S.mode === 'cateringquiz') return cateringQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'reserv', 'table for', 'seat')) return startBooking();
     if (has(t, 'after hour', 'after-hour', 'closed', 'late night', 'midnight', '11:42')) return startAfterHours();
     if (has(t, 'review', 'rate', 'stars', 'feedback')) return startReview();
+    /* 60-sec catering quiz FIRST, before the kids trigger: 'catering quiz' contains
+       'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
+       'buy' bug class). 'catering'/'cater' appear NOWHERE else in
+       widget.js/index.html (grep-verified, zero hits), so no earlier branch matches
+       it. Bare 'catering' alone must NOT start it — it falls through to the
+       graceful fallback below. */
+    if (has(t, 'catering quiz', 'catering-quiz')) return startCateringQuiz();
     /* 60-sec kids quiz FIRST, before the happy-hour trigger: 'kids quiz' contains
        'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
        'buy' bug class). 'kids' appears NOWHERE else in widget.js/index.html
