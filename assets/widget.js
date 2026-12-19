@@ -165,6 +165,7 @@
     happyhourquiz: {},
     kidsquiz: {},
     cateringquiz: {},
+    patioquiz: {},
     lastTopic: null
   };
 
@@ -364,7 +365,8 @@
       { label: '&#129386; 60-sec lunch quiz', value: 'lunch quiz' },
       { label: '&#127865; 60-sec happy-hour quiz', value: 'happy hour quiz' },
       { label: '&#129490; 60-sec kids quiz', value: 'kids quiz' },
-      { label: '&#129368; 60-sec catering quiz', value: 'catering quiz' }
+      { label: '&#129368; 60-sec catering quiz', value: 'catering quiz' },
+      { label: '&#9728;&#65039; 60-sec patio quiz', value: 'patio quiz' }
     ];
   }
 
@@ -1041,6 +1043,105 @@
   }
 
 
+  /* ---------- 60-sec patio quiz (fleet eleventh-quiz port, 2026-12-19) ----------
+     The dinner finder covers a table tonight, the event quiz covers in-house
+     group celebrations, the prep quiz covers the visit itself, the takeout quiz
+     covers takeout and delivery, the brunch quiz covers Sunday brunch, the
+     dessert quiz covers the sweet ending, the lunch quiz covers the midday meal,
+     the happy-hour quiz covers the after-work unwind, the kids quiz covers family
+     dining, the catering quiz covers feeding a crowd beyond our four walls; this
+     covers the outdoor table — the patio preference guests plan around, and the
+     page already claims patio seating.
+     HONESTY (hard rule): Maya NEVER invents prices, dish or drink names, weather
+     promises, or promises about availability or slots held — the quiz promises a
+     personalized patio plan built around the visitor's patio preference and
+     timing, and the team confirms the details on the call.
+     ROUTER AUDIT 2026-12-19: candidates were 'patio quiz', 'tasting quiz',
+     'seasonal quiz', 'pairing quiz', 'gift-card quiz', 'anniversary quiz',
+     'wedding quiz', 'rooftop quiz', 'corporate quiz', 'holiday quiz' — 'patio
+     quiz' is cleanest now that catering took the tenth slot: pre-port 'patio'
+     appeared only in router-audit comments in widget.js and the index.html
+     "Patio seating" line (grep-verified); no earlier router branch matches
+     'patio quiz' (booking needs 'book'/'reserv'/'table for'/'seat' — none is a
+     word-start in 'patio quiz'; note 'patio seating' DOES reach booking via
+     'seat', which is correct behaviour, not a hijack); it is not a Q1 chip of
+     any existing quiz and not a booking reason. 'tasting quiz'/'seasonal quiz'
+     imply a tasting menu / seasonal specials the page never claims, 'pairing
+     quiz' blurs into the happy-hour quiz, 'gift-card quiz' implies a gift-card
+     product and invites invented denominations, 'anniversary quiz' IS the event
+     Q1 chip 'Anniversary', 'wedding'/'holiday' blur into the event quiz,
+     'corporate' into 'Business dinner'/'Business meal' chips, 'rooftop'
+     invents a feature the page never claims. The chip value 'patio quiz'
+     contains 'quiz', so the dinner-finder trigger's word-start 'quiz' match
+     would hijack it (real-estate 'buy'/'buyer' bug class, 2026-10-20) — hence
+     the patio trigger sits FIRST, before the catering trigger. Bare 'patio'
+     alone must NOT start it — it falls through to the graceful fallback. */
+  var PATIO_VIBES = ['Sunny spot', 'Shaded table', 'Breezy corner', 'Quiet corner'];
+  var PATIO_WHENS = ['Tonight', 'This weekend', 'Next week', 'Just planning ahead'];
+
+  function startPatioQuiz() {
+    S.mode = 'patioquiz'; S.step = 0; S.patioquiz = {};
+    return say('<b>&#9728;&#65039; The 60-second patio quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>patio profile</b> &mdash; then we&rsquo;ll put together a <b>personalized patio plan</b> built around your patio preference and timing, and the team confirms the details on the call. No spam, no guesswork.<br><br>' +
+      '<b>First: what kind of patio spot sounds best?</b>',
+      PATIO_VIBES.map(function (c) { return { label: c }; }));
+  }
+
+  function patioQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.patioquiz.vibe = canonChoice(t, PATIO_VIBES); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.patioquiz.vibe) + '</b>. &#9728;&#65039;<br><br><b>When are you thinking of coming by?</b>',
+        PATIO_WHENS.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.patioquiz.when = canonChoice(t, PATIO_WHENS); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.patioquiz.when) + '</b> it is. &#9728;&#65039;<br><br><b>What&rsquo;s your name</b> for the patio profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the patio profile?');
+      }
+      S.patioquiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> for the team to confirm your patio plan?');
+    }
+    if (S.step === 3) {
+      var digits = digitsOf(t);
+      if (digits.length < 7) {
+        return say('Hmm, that doesn&rsquo;t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.patioquiz.phone = t;
+      return finishPatioQuiz();
+    }
+  }
+
+  function finishPatioQuiz() {
+    var q = S.patioquiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Patio quiz — qualified lead',
+      details: 'Patio ' + q.vibe + ' · When ' + q.when,
+      source: 'patio quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.patioquiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#9728;&#65039;<br><br>Here&rsquo;s your patio profile:' },
+      {
+        dash: [
+          ['Patio', q.vibe],
+          ['When', q.when]
+        ]
+      },
+      {
+        html: 'We&rsquo;ll put together your <b>personalized patio plan</b> built around your patio preference and timing and send it to your number &mdash; and the team confirms the details on the call, so your outdoor table is all set from the first hello. ' +
+          'No invented promises here &mdash; your plan is built around your answers, and the team confirms the details with you. ' +
+          'That&rsquo;s the whole point &mdash; <b>every patio preference becomes a booked table</b>, not a missed customer. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- 60-sec catering quiz (fleet tenth-quiz port, 2026-12-14) ----------
      The dinner finder covers a table tonight, the event quiz covers in-house
      group celebrations, the prep quiz covers the visit itself, the takeout quiz
@@ -1414,11 +1515,19 @@
     if (S.mode === 'happyhourquiz') return happyHourQuizStep(text);
     if (S.mode === 'kidsquiz') return kidsQuizStep(text);
     if (S.mode === 'cateringquiz') return cateringQuizStep(text);
+    if (S.mode === 'patioquiz') return patioQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'reserv', 'table for', 'seat')) return startBooking();
     if (has(t, 'after hour', 'after-hour', 'closed', 'late night', 'midnight', '11:42')) return startAfterHours();
     if (has(t, 'review', 'rate', 'stars', 'feedback')) return startReview();
+    /* 60-sec patio quiz FIRST, before the catering trigger: 'patio quiz' contains
+       'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
+       'buy' bug class). Pre-port 'patio' appeared only in router-audit comments
+       and the index.html "Patio seating" line, so no earlier branch matches it.
+       Bare 'patio' alone must NOT start it — it falls through to the graceful
+       fallback below. ('patio seating' reaches booking via 'seat' — correct.) */
+    if (has(t, 'patio quiz', 'patio-quiz')) return startPatioQuiz();
     /* 60-sec catering quiz FIRST, before the kids trigger: 'catering quiz' contains
        'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
        'buy' bug class). 'catering'/'cater' appear NOWHERE else in
