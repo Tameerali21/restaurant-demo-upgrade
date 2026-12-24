@@ -166,6 +166,7 @@
     kidsquiz: {},
     cateringquiz: {},
     patioquiz: {},
+    spicequiz: {},
     lastTopic: null
   };
 
@@ -366,7 +367,8 @@
       { label: '&#127865; 60-sec happy-hour quiz', value: 'happy hour quiz' },
       { label: '&#129490; 60-sec kids quiz', value: 'kids quiz' },
       { label: '&#129368; 60-sec catering quiz', value: 'catering quiz' },
-      { label: '&#9728;&#65039; 60-sec patio quiz', value: 'patio quiz' }
+      { label: '&#9728;&#65039; 60-sec patio quiz', value: 'patio quiz' },
+      { label: '&#127798;&#65039; 60-sec spice quiz', value: 'spice quiz' }
     ];
   }
 
@@ -1043,6 +1045,128 @@
   }
 
 
+  /* ---------- 60-sec spice quiz (fleet twelfth-quiz port, 2026-12-24) ----------
+     The dinner finder covers a table tonight, the event quiz covers in-house
+     group celebrations, the prep quiz covers the visit itself, the takeout quiz
+     covers takeout and delivery, the brunch quiz covers Sunday brunch, the
+     dessert quiz covers the sweet ending, the lunch quiz covers the midday meal,
+     the happy-hour quiz covers the after-work unwind, the kids quiz covers family
+     dining, the catering quiz covers feeding a crowd beyond our four walls, the
+     patio quiz covers the outdoor table; this covers heat tolerance — how much
+     spice a guest actually wants, the preference a Mexican kitchen plans around
+     before the first bite, and it invents no service: it only records a
+     preference the team confirms on the call.
+     HONESTY (hard rule): Maya NEVER invents prices, dish or drink names,
+     discounts, or promises about availability or slots held — the quiz promises
+     a personalized spice plan built around the visitor's heat preference and
+     timing, and the team confirms the details on the call.
+     ROUTER AUDIT 2026-12-24: candidates re-audited were 'spice quiz',
+     'tasting quiz', 'seasonal quiz', 'pairing quiz', 'gift-card quiz',
+     'anniversary quiz', 'wedding quiz', 'rooftop quiz', 'corporate quiz',
+     'holiday quiz', 'wine quiz', 'breakfast quiz', 'date-night quiz',
+     'birthday quiz', 'vegan quiz', 'cocktail quiz', plus fresh 'chef quiz',
+     'counter quiz', 'bar-seating quiz', 'starter quiz', 'appetizer quiz',
+     'salsa quiz', 'booth quiz', 'window quiz', 'walk-in quiz', 'waitlist quiz',
+     'loyalty quiz', 'pet quiz', 'parking quiz', 'romantic quiz',
+     'allergy quiz', 'gluten quiz' — 'spice quiz' is cleanest: pre-port 'spice'
+     and 'heat' appeared ZERO times in widget.js and index.html (grep-verified;
+     'spicy' appears once, only as the brunch style chip 'Spicy & bold', which
+     is a brunch style, not a heat-tolerance profile, and none of this quiz's
+     Q1/Q2 chips repeats any existing quiz chip); no earlier router branch
+     matches 'spice quiz' (booking needs 'book'/'reserv'/'table for'/'seat',
+     after-hours and review keywords likewise absent — none is a word-start in
+     'spice quiz'); it is not a Q1/Q2 chip of any existing quiz and not a
+     booking reason. Prior rejections stand: 'tasting'/'seasonal' imply a
+     tasting menu / seasonal specials the page never claims, 'pairing'/'wine'/
+     'cocktail' blur into the happy-hour quiz ('Wine & cheese' / 'Craft
+     cocktails' chips), 'gift-card' implies a gift-card product and invites
+     invented denominations, 'anniversary' IS the event Q1 chip, 'birthday' IS
+     the event Q1 chip, 'date-night' IS the dinner-finder Q1 chip 'Date night',
+     'vegan' IS the dinner-finder dietary chip (plus the vegan info branch),
+     'wedding'/'holiday' blur into the event quiz, 'corporate' into 'Business
+     dinner'/'Business meal' chips, 'rooftop' invents a feature the page never
+     claims, 'breakfast' fails brand-fit (opens 11 AM, brunch covers mornings).
+     Fresh rejections: 'chef' blurs into the dinner finder's chef's-specials
+     recommendation, 'counter'/'booth'/'window'/'bar-seating' invent seating
+     the page never claims ('bar-seating' would also hit booking via 'seat'),
+     'starter'/'appetizer' imply a course category the menu never claims and
+     blur into happy-hour 'Small plates & snacks', 'salsa' invites invented
+     dish names, 'walk-in' blurs into booking, 'waitlist'/'loyalty' invent a
+     system/programme never claimed, 'pet' invents a pet policy, 'parking'
+     blurs into the location branch and the prep visit plan, 'romantic' blurs
+     into 'Date night', 'allergy'/'gluten' blur into the dinner-finder dietary
+     chips 'Allergies'/'Gluten-free' (plus the gluten info branch). The chip
+     value 'spice quiz' contains 'quiz', so the dinner-finder trigger's
+     word-start 'quiz' match would hijack it (real-estate 'buy'/'buyer' bug
+     class, 2026-10-20) — hence the spice trigger sits FIRST, before the patio
+     trigger. Bare 'spice' alone must NOT start it — it falls through to the
+     graceful fallback. */
+  var SPICE_LEVELS = ['Mild & gentle', 'Medium warmth', 'Properly hot', 'Bring the heat'];
+  var SPICE_WHENS = ['This evening', 'Saturday night', 'Sometime next week', 'No date yet'];
+
+  function startSpiceQuiz() {
+    S.mode = 'spicequiz'; S.step = 0; S.spicequiz = {};
+    return say('<b>&#127798;&#65039; The 60-second spice quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>spice profile</b> &mdash; then we&rsquo;ll put together a <b>personalized spice plan</b> built around your heat preference and timing, and the team confirms the details on the call. No spam, no guesswork.<br><br>' +
+      '<b>First: how much heat do you actually enjoy?</b>',
+      SPICE_LEVELS.map(function (c) { return { label: c }; }));
+  }
+
+  function spiceQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.spicequiz.level = canonChoice(t, SPICE_LEVELS); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.spicequiz.level) + '</b>. &#127798;&#65039;<br><br><b>When are you thinking of coming by?</b>',
+        SPICE_WHENS.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.spicequiz.when = canonChoice(t, SPICE_WHENS); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.spicequiz.when) + '</b> it is. &#127798;&#65039;<br><br><b>What&rsquo;s your name</b> for the spice profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the spice profile?');
+      }
+      S.spicequiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> for the team to confirm your spice plan?');
+    }
+    if (S.step === 3) {
+      var digits = digitsOf(t);
+      if (digits.length < 7) {
+        return say('Hmm, that doesn&rsquo;t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.spicequiz.phone = t;
+      return finishSpiceQuiz();
+    }
+  }
+
+  function finishSpiceQuiz() {
+    var q = S.spicequiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Spice quiz — qualified lead',
+      details: 'Spice ' + q.level + ' · When ' + q.when,
+      source: 'spice quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.spicequiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#127798;&#65039;<br><br>Here&rsquo;s your spice profile:' },
+      {
+        dash: [
+          ['Spice', q.level],
+          ['When', q.when]
+        ]
+      },
+      {
+        html: 'We&rsquo;ll put together your <b>personalized spice plan</b> built around your heat preference and timing and send it to your number &mdash; and the team confirms the details on the call, so your visit is all set from the first hello. ' +
+          'No invented promises here &mdash; your plan is built around your answers, and the team confirms the details with you. ' +
+          'That&rsquo;s the whole point &mdash; <b>every spice preference becomes a booked table</b>, not a missed customer. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- 60-sec patio quiz (fleet eleventh-quiz port, 2026-12-19) ----------
      The dinner finder covers a table tonight, the event quiz covers in-house
      group celebrations, the prep quiz covers the visit itself, the takeout quiz
@@ -1516,11 +1640,19 @@
     if (S.mode === 'kidsquiz') return kidsQuizStep(text);
     if (S.mode === 'cateringquiz') return cateringQuizStep(text);
     if (S.mode === 'patioquiz') return patioQuizStep(text);
+    if (S.mode === 'spicequiz') return spiceQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'reserv', 'table for', 'seat')) return startBooking();
     if (has(t, 'after hour', 'after-hour', 'closed', 'late night', 'midnight', '11:42')) return startAfterHours();
     if (has(t, 'review', 'rate', 'stars', 'feedback')) return startReview();
+    /* 60-sec spice quiz FIRST, before the patio trigger: 'spice quiz' contains
+       'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
+       'buy' bug class). Pre-port 'spice'/'heat' appeared ZERO times in
+       widget.js/index.html (grep-verified), so no earlier branch matches it.
+       Bare 'spice' alone must NOT start it — it falls through to the graceful
+       fallback below. */
+    if (has(t, 'spice quiz', 'spice-quiz')) return startSpiceQuiz();
     /* 60-sec patio quiz FIRST, before the catering trigger: 'patio quiz' contains
        'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
        'buy' bug class). Pre-port 'patio' appeared only in router-audit comments
