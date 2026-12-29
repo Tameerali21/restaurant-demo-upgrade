@@ -167,6 +167,7 @@
     cateringquiz: {},
     patioquiz: {},
     spicequiz: {},
+    flavorquiz: {},
     lastTopic: null
   };
 
@@ -368,7 +369,8 @@
       { label: '&#129490; 60-sec kids quiz', value: 'kids quiz' },
       { label: '&#129368; 60-sec catering quiz', value: 'catering quiz' },
       { label: '&#9728;&#65039; 60-sec patio quiz', value: 'patio quiz' },
-      { label: '&#127798;&#65039; 60-sec spice quiz', value: 'spice quiz' }
+      { label: '&#127798;&#65039; 60-sec spice quiz', value: 'spice quiz' },
+      { label: '&#127869;&#65039; 60-sec flavor quiz', value: 'flavor quiz' }
     ];
   }
 
@@ -1045,6 +1047,115 @@
   }
 
 
+  /* ---------- 60-sec flavor quiz (fleet thirteenth-quiz port, 2026-12-29) ----------
+     The dinner finder covers a table tonight, the event quiz covers in-house
+     group celebrations, the prep quiz covers the visit itself, the takeout quiz
+     covers takeout and delivery, the brunch quiz covers Sunday brunch, the
+     dessert quiz covers the sweet ending, the lunch quiz covers the midday meal,
+     the happy-hour quiz covers the after-work unwind, the kids quiz covers family
+     dining, the catering quiz covers feeding a crowd beyond our four walls, the
+     patio quiz covers the outdoor table, the spice quiz covers heat tolerance;
+     this covers flavor direction — the taste profile a guest leans toward first,
+     the preference a kitchen plans around before the first bite, and it invents
+     no service: it only records a preference the team confirms on the call.
+     HONESTY (hard rule): Maya NEVER invents prices, dish or drink names,
+     discounts, or promises about availability or slots held — the quiz promises
+     a personalized flavor plan built around the visitor's taste preference and
+     timing, and the team confirms the details on the call.
+     ROUTER AUDIT 2026-12-29: candidates audited first were 'flavor quiz',
+     'ambience quiz'/'ambiance quiz', 'sharing quiz', 'texture quiz' — 'flavor
+     quiz' is cleanest: pre-port 'flavor' appeared ZERO times in widget.js and
+     once in index.html, only as the hero headline 'Real flavor.' (brand-fit,
+     not a router keyword, not a Q1/Q2 chip of any existing quiz, not a booking
+     reason); all 8 new chip labels grep-clean (zero hits in widget.js and
+     index.html, exact-string and Q1 component words smoky/savory/bright/tangy/
+     rich/mellow/herby/earthy/midweek all zero); no earlier router branch
+     matches 'flavor quiz' (booking needs 'book'/'reserv'/'table for'/'seat',
+     after-hours and review keywords likewise absent — none is a word-start in
+     'flavor quiz'). Rejections: 'ambience'/'ambiance' (zero hits both
+     spellings, but spelling-split trigger and blurs into patio vibes and the
+     prep quiz 'Best table' priority; Q1 chips would imply room features the
+     page never claims), 'sharing' (zero hits, but 'share' appears in the
+     review-routing copy and a sharing quiz implies shared-plate service the
+     page never claims, blurring into happy-hour 'Small plates & snacks' and
+     catering), 'texture' (zero hits, but a weak, clinical lead topic whose Q1
+     chips blur into menu description words like the index 'Crispy cod').
+     Prior rejections stand (see spice audit): tasting, seasonal, pairing,
+     wine, cocktail, gift-card, anniversary, birthday, date-night, vegan,
+     wedding, holiday, corporate, rooftop, breakfast, chef, counter, booth,
+     window, bar-seating, starter, appetizer, salsa, walk-in, waitlist,
+     loyalty, pet, parking, romantic, allergy, gluten. The chip value 'flavor
+     quiz' contains 'quiz', so the dinner-finder trigger's word-start 'quiz'
+     match would hijack it (real-estate 'buy'/'buyer' bug class, 2026-10-20) —
+     hence the flavor trigger sits FIRST, before the spice trigger. Bare
+     'flavor' alone must NOT start it — it falls through to the graceful
+     fallback. */
+  var FLAVOR_STYLES = ['Smoky & savory', 'Bright & tangy', 'Rich & mellow', 'Herby & earthy'];
+  var FLAVOR_WHENS = ['This coming Friday', 'A slow Sunday', 'Midweek pick-me-up', 'Next get-together'];
+
+  function startFlavorQuiz() {
+    S.mode = 'flavorquiz'; S.step = 0; S.flavorquiz = {};
+    return say('<b>&#127869;&#65039; The 60-second flavor quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>flavor profile</b> &mdash; then we&rsquo;ll put together a <b>personalized flavor plan</b> built around your taste preference and timing, and the team confirms the details on the call. No spam, no guesswork.<br><br>' +
+      '<b>First: which flavor direction pulls you in?</b>',
+      FLAVOR_STYLES.map(function (c) { return { label: c }; }));
+  }
+
+  function flavorQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.flavorquiz.style = canonChoice(t, FLAVOR_STYLES); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.flavorquiz.style) + '</b>. &#127869;&#65039;<br><br><b>When would you most enjoy it?</b>',
+        FLAVOR_WHENS.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.flavorquiz.when = canonChoice(t, FLAVOR_WHENS); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.flavorquiz.when) + '</b> it is. &#127869;&#65039;<br><br><b>What&rsquo;s your name</b> for the flavor profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the flavor profile?');
+      }
+      S.flavorquiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> for the team to confirm your flavor plan?');
+    }
+    if (S.step === 3) {
+      var digits = digitsOf(t);
+      if (digits.length < 7) {
+        return say('Hmm, that doesn&rsquo;t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.flavorquiz.phone = t;
+      return finishFlavorQuiz();
+    }
+  }
+
+  function finishFlavorQuiz() {
+    var q = S.flavorquiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Flavor quiz — qualified lead',
+      details: 'Flavor ' + q.style + ' · When ' + q.when,
+      source: 'flavor quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.flavorquiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#127869;&#65039;<br><br>Here&rsquo;s your flavor profile:' },
+      {
+        dash: [
+          ['Flavor', q.style],
+          ['When', q.when]
+        ]
+      },
+      {
+        html: 'We&rsquo;ll put together your <b>personalized flavor plan</b> built around your taste preference and timing and send it to your number &mdash; and the team confirms the details on the call, so your visit is all set from the first hello. ' +
+          'No invented promises here &mdash; your plan is built around your answers, and the team confirms the details with you. ' +
+          'That&rsquo;s the whole point &mdash; <b>every flavor preference becomes a booked table</b>, not a missed customer. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- 60-sec spice quiz (fleet twelfth-quiz port, 2026-12-24) ----------
      The dinner finder covers a table tonight, the event quiz covers in-house
      group celebrations, the prep quiz covers the visit itself, the takeout quiz
@@ -1641,11 +1752,19 @@
     if (S.mode === 'cateringquiz') return cateringQuizStep(text);
     if (S.mode === 'patioquiz') return patioQuizStep(text);
     if (S.mode === 'spicequiz') return spiceQuizStep(text);
+    if (S.mode === 'flavorquiz') return flavorQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'reserv', 'table for', 'seat')) return startBooking();
     if (has(t, 'after hour', 'after-hour', 'closed', 'late night', 'midnight', '11:42')) return startAfterHours();
     if (has(t, 'review', 'rate', 'stars', 'feedback')) return startReview();
+    /* 60-sec flavor quiz FIRST, before the spice trigger: 'flavor quiz' contains
+       'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
+       'buy' bug class). Pre-port 'flavor' appeared ZERO times in widget.js and
+       once in index.html (hero 'Real flavor.'), so no earlier branch matches it.
+       Bare 'flavor' alone must NOT start it — it falls through to the graceful
+       fallback below. */
+    if (has(t, 'flavor quiz', 'flavor-quiz')) return startFlavorQuiz();
     /* 60-sec spice quiz FIRST, before the patio trigger: 'spice quiz' contains
        'quiz', so the dinner-finder trigger below would hijack it (the 2026-10-20
        'buy' bug class). Pre-port 'spice'/'heat' appeared ZERO times in
